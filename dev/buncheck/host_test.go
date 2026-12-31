@@ -105,6 +105,11 @@ type observation struct {
 
 func run(t *testing.T, dir, file string, args ...string) observation {
 	t.Helper()
+	return runWithCache(t, dir, filepath.Join(dir, "cache"), file, args...)
+}
+
+func runWithCache(t *testing.T, dir, cache, file string, args ...string) observation {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, file, args...)
@@ -113,7 +118,7 @@ func run(t *testing.T, dir, file string, args ...string) observation {
 	cmd.Env = []string{
 		"PATH=/usr/bin:/bin", "HOME=" + dir + "/home", "TMPDIR=" + dir + "/tmp",
 		"XDG_CACHE_HOME=" + dir + "/cache", "XDG_CONFIG_HOME=" + dir + "/config",
-		"BUN_INSTALL=" + dir + "/install", "BUN_INSTALL_CACHE_DIR=" + dir + "/cache",
+		"BUN_INSTALL=" + dir + "/install", "BUN_INSTALL_CACHE_DIR=" + cache,
 		"BUN_CONFIG_NO_TELEMETRY=1", "BUN_RUNTIME_TRANSPILER_CACHE_PATH=0",
 		"npm_config_offline=true", "npm_config_ignore_scripts=true",
 		"CI=1", "NO_COLOR=1", "DO_NOT_TRACK=1",

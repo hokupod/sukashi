@@ -1,7 +1,7 @@
-// Test host only. Both filenames are fixed by the isolated staging protocol.
+// Test host only. All paths refer to the local fixtures.
 import { Buffer } from 'node:buffer'
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs'
-import { createLocalScanner, scanner as stop } from './scanner.mjs'
+import { createLocalPairScanner, createLocalScanner, scanner as stop } from './scanner.mjs'
 
 function read(name, limit) {
   const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = constants
@@ -24,21 +24,43 @@ function read(name, limit) {
   }
 }
 
-function select() {
-  try {
-    const record = JSON.parse(read('./approved.json', 1024).toString('utf8'))
+function select(record) {
+  const limit = 16 * 1024 * 1024
+  if (!Array.isArray(record)) {
     const approved = Object.freeze([Object.freeze(record)])
-    return createLocalScanner(approved, read('./artifact.tgz', 16 * 1024 * 1024))
-  } catch {
-    return stop
+    return createLocalScanner(approved, read('./artifact.tgz', limit))
   }
+  if (record.length !== 2 || record[0].version !== '1.0.0') return stop
+  const first = read('./artifact-1-1.0.0.tgz', limit)
+  const remaining = limit - first.length
+  let second
+  switch (record[1].version) {
+    case '1.0.0':
+      second = read('./artifact-2-1.0.0.tgz', remaining)
+      break
+    case '1.1.0':
+      second = read('./artifact-2-1.1.0.tgz', remaining)
+      break
+    default:
+      return stop
+  }
+  return createLocalPairScanner(Object.freeze(record.map(Object.freeze)), [first, second])
 }
 
 export const scanner = Object.freeze({
   version: '1',
   async scan(input) {
-    const advice = await select().scan(input)
-    console.error(advice.length === 0 ? 'fixture-accepted' : 'fixture-stopped')
-    return advice
+    try {
+      const record = JSON.parse(read('./approved.json', 1024).toString('utf8'))
+      const policy = select(record)
+      const advice = await policy.scan(input)
+      const partial = policy !== stop && Array.isArray(record) && input.packages.length === 1
+      if (advice.length === 0) console.error('fixture-accepted')
+      else console.error(partial ? 'fixture-partial' : 'fixture-stopped')
+      return advice
+    } catch {
+      console.error('fixture-stopped')
+      return stop.scan(input)
+    }
   },
 })

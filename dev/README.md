@@ -20,3 +20,7 @@
 ## 固定出力の検証
 
 `go build -buildvcs=false -o "$out/contract" ./dev/contract` で Linux 用の検証器をビルドする。引数は順に `"$PWD" "$out/observe" "$out/sukashi"`。任意で旧版の実行ファイルを末尾に指定できる。状態表と固定語彙の全組み合わせ、数値の境界、出力上限、合成入力と実際の結果、MCP の集計を調べる。標準エラーが空で、期待した完全な出力と終了値が得られたときだけ成功する。
+
+## 実際の起動経路
+
+`go build -buildvcs=false -o "$out/entry" ./dev/entry` で Linux 用の起動試験を用意する。`-source "$PWD" -bin "$out/sukashi"` で直接起動する。`-previous` は署名検証済みの旧版との照合専用。オフラインの配布試験では検証済みの `-wheel`、`-uvx`、`-uv` を明示する。仮名の固定版を置いた専用ディレクトリだけに `-alias` を使う。検証器のパス引数はすべて管理者の絶対パスで、モデルや検査対象から受け取らない。

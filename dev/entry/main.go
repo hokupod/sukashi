@@ -64,6 +64,7 @@ func main() {
 	uvx := flags.String("uvx", "", "trusted uvx")
 	uv := flags.String("uv", "", "trusted uv")
 	alias := flags.Bool("alias", false, "local hokupod-sukashi==0.2.0")
+	audit := flags.Bool("audit-only", false, "observe local process effects and IO failures instead of the launch matrix")
 	require(flags.Parse(os.Args[1:]) == nil && flags.NArg() == 0, "arguments")
 	require(filepath.IsAbs(*src) && filepath.IsAbs(*bin) && (*prev == "" || filepath.IsAbs(*prev)), "paths")
 	require((*wheel == "" && *uvx == "" && *uv == "" && !*alias) ||
@@ -96,6 +97,12 @@ func main() {
 	}
 	work := temporary()
 	defer os.RemoveAll(work)
+	if *audit {
+		require(*prev == "", "audit-current-only")
+		faults(work, *bin)
+		s.traces(work)
+		return
+	}
 	s.cli(work)
 	s.mcp(work, compact.String())
 	n := len(s.launchers)

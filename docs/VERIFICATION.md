@@ -1,0 +1,68 @@
+# 検証を再現する
+
+[README のビルド](../README.md) を信頼済みのソース直下で実行し、同じシェルの `out` を使う。検査対象は開発コマンドごとに生成する合成例に限る。外部のプロジェクト、設定や本番のファイルを指定しない。固定された Linux x86-64 の通常権限、ローカル FS、procfs、十分な容量の一時領域を用意する。ディレクトリ検査には `openat2` が必要。対象を改変する権限を本体に付けない。
+
+## 参照器と観測器
+
+```sh
+go vet -buildvcs=false -tags=sukashi_oracle ./...
+go test -buildvcs=false -count=1 -tags=sukashi_oracle ./...
+go build -buildvcs=false -trimpath -tags=sukashi_oracle -o "$out/observe" ./dev/observe
+for check in reference contract entry; do
+  go build -buildvcs=false -trimpath -o "$out/$check" "./dev/$check"
+  go list -buildvcs=false -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' "./dev/$check"
+done
+"$out/reference" "$PWD/ucd" "$out/observe" "$out/sukashi"
+"$out/contract" "$PWD" "$out/observe" "$out/sukashi"
+```
+
+各 `go list` の出力は対象の開発用コマンド自身だけ。参照器は元データのハッシュを独自に保持し、欠落や変更を許容しない。[検証マトリクス](ASSURANCE.md) の結果と比較する。`observe` は実際の製品のデータ構造を列挙するためのテスト用ビルドである。配布用のバイナリをビルドするときにタグを指定しない。
+
+## 旧バイナリとの比較
+
+旧版が別にある場合の追加試験。署名とハッシュを照合した実行物の絶対パスだけを `TRUSTED_PREVIOUS` に指定する。参照器と契約検証器は、同一の合成ツリーに対する両方の出力・終了値を独立の期待値と照合する。エラーや余計な標準エラー出力で停止する。
+
+```sh
+"$out/reference" "$PWD/ucd" "$out/observe" "$out/sukashi" "$TRUSTED_PREVIOUS"
+"$out/contract" "$PWD" "$out/observe" "$out/sukashi" "$TRUSTED_PREVIOUS"
+"$out/entry" -source "$PWD" -bin "$out/sukashi" -previous "$TRUSTED_PREVIOUS"
+```
+
+同一製品版と同一スキーマを比較する手順である。0.1 は改名前のスキーマを使うため対象外。
+
+## 配布用ファイルと起動経路
+
+この手順だけは事前に信頼したローカルの `uvx`、`uv`、`/usr/bin/python3` が必要。作業用の空ディレクトリと新しいユーザー環境を使い、対象の `.venv`、プロジェクトのキャッシュ、パス設定を引き継がない。実環境へのインストールやインデックス参照は行わない。旧版がない場合は `-previous` と値を省く。
+
+```sh
+go run -buildvcs=false ./packaging "$out/release"
+cmp "$out/sukashi" "$out/release/dist/sukashi"
+wheel="$out/release/dist/sukashi-0.2.0-py3-none-linux_x86_64.whl"
+aliaswheel="$out/release/example-wheel/linux-x86_64/hokupod_sukashi-0.2.0-py3-none-linux_x86_64.whl"
+"$out/entry" -source "$PWD" -bin "$out/sukashi" -previous "$TRUSTED_PREVIOUS" \
+  -wheel "$wheel" -uvx "$TRUSTED_UVX" -uv "$TRUSTED_UV"
+"$out/entry" -source "$PWD" -bin "$out/sukashi" -previous "$TRUSTED_PREVIOUS" \
+  -wheel "$aliaswheel" -alias -uvx "$TRUSTED_UVX" -uv "$TRUSTED_UV"
+```
+
+`entry` は起動前に検証済みの wheel を開き、6 メンバー、実行物のバイト、メタデータ、ライセンス、RECORD を調べる。仮配布名のディレクトリは当該 1 個だけが条件。実際の呼び出しでは、直接起動、オフライン uvx と uv tool run を試す。コマンド名も配布名もモデルに選ばせない。
+
+## 任意の Linux 観測と競合検査
+
+以下は信頼できる `/usr/bin/strace` と `/usr/bin/prlimit` が利用可能な隔離環境だけで行う。OS の制限で使えない場合は観測未確認とする。競合検査には Go の対応する C コンパイラも必要。配布物は CGO を無効にする。
+
+```sh
+"$out/entry" -source "$PWD" -bin "$out/sukashi" -audit-only
+CGO_ENABLED=1 go test -buildvcs=false -count=1 -race ./...
+go test -buildvcs=false -count=1 -covermode=atomic \
+  -coverprofile="$out/core.cover" ./cmd/... ./internal/... ./report ./bridge
+go tool cover -func="$out/core.cover"
+```
+
+`-audit-only` にも `-wheel`、`-uvx`、`-uv`、必要に応じ `-alias` を追加できる。外側のランチャーでは外部接続の有無とプロセス起動数を確認する。トレースは調査用であり、モデルにも検査対象にも渡さない。
+
+## 未検証の領域
+
+- OS が提供する権限とスナップショットの完全性。既存マウント上でフラグを観測した。マウント作成、実機での敵対的な同時変更、実プロジェクトの検査は行っていない。
+- 実クライアントと MCP の完全互換、Nix ビルド、Git staged、Lefthook の導入、実際の Codex / OMP 設定、他 OS での実行。MCP は専用パイプで限定した操作のみを検証した。
+- 実マルウェアの効果測定や復元は行わない。出力だけで安全性を判定して対象を自動実行しない。

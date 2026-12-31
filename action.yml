@@ -1,0 +1,43 @@
+name: sukashi
+description: Check a fixed source snapshot or local package before installing dependencies
+inputs:
+  target:
+    description: Trusted absolute path to one immutable source root or archive
+    required: true
+  mode:
+    description: One of source, inspect, npm or uv
+    default: source
+  lock:
+    description: Trusted absolute lock path for npm or uv only
+    default: ''
+  sha256:
+    description: Approved lowercase SHA-256 of the Linux scanner
+    required: true
+  binary:
+    description: Optional preverified Linux scanner path, otherwise build the pinned action source
+    default: ''
+  go:
+    description: Absolute trusted local Go executable for the offline output checker and optional source build
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Verify the scanner and inspect the fixed input
+      shell: /bin/bash --noprofile --norc -e -u -o pipefail {0}
+      working-directory: ${{ github.action_path }}
+      env:
+        BASH_ENV: /dev/null
+        ACTION_ROOT: ${{ github.action_path }}
+        ACTION_REPO: ${{ github.action_repository }}
+        ACTION_REF: ${{ github.action_ref }}
+        SCRATCH_ROOT: ${{ runner.temp }}
+        TRUSTED_GO: ${{ inputs.go }}
+        PIN: ${{ inputs.sha256 }}
+        BINARY: ${{ inputs.binary }}
+        MODE: ${{ inputs.mode }}
+        TARGET: ${{ inputs.target }}
+        LOCK: ${{ inputs.lock }}
+      run: |
+        exec /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C TZ=UTC /bin/bash --noprofile --norc \
+          "$ACTION_ROOT/action/scan.sh" "$ACTION_ROOT" "$ACTION_REPO" "$ACTION_REF" \
+          "$SCRATCH_ROOT" "$TRUSTED_GO" "$PIN" "$BINARY" "$MODE" "$TARGET" "$LOCK"

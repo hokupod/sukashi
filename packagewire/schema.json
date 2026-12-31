@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sukashi listed package artifacts v1",
+  "description": "Structural bounds only. Resolve the relative schema from the trusted source tree offline. Enforce canonical bytes, status coherence and the exit code with packagewire.Check.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "scope", "mode", "status", "error", "items"],
+  "properties": {
+    "schema": {"const": "sukashi.package.v1"},
+    "scope": {"const": "listed_artifacts"},
+    "mode": {"enum": ["none", "inspect", "npm", "uv"]},
+    "status": {"$ref": "#/$defs/status"},
+    "error": {"enum": ["none", "usage", "lock", "input", "limit", "unsupported_platform", "output_limit", "internal"]},
+    "items": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/item"}}
+  },
+  "$defs": {
+    "status": {"enum": ["clean", "findings", "incomplete"]},
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "format", "status", "problem", "bound", "reused", "startup", "uninspected", "unicode"],
+      "properties": {
+        "id": {"type": "integer", "minimum": 1, "maximum": 8},
+        "format": {"enum": ["unknown", "tgz", "whl", "zip"]},
+        "status": {"$ref": "#/$defs/status"},
+        "problem": {"enum": ["none", "input", "unsupported_platform", "limit", "unsupported", "malformed", "special", "path", "duplicate", "metadata", "binding"]},
+        "bound": {"type": "boolean"},
+        "reused": {"type": "boolean"},
+        "startup": {"type": "integer", "minimum": 0, "maximum": 2048},
+        "uninspected": {"type": "integer", "minimum": 0, "maximum": 2048},
+        "unicode": {"oneOf": [{"type": "null"}, {"$ref": "../report/schema.json"}]}
+      }
+    }
+  }
+}

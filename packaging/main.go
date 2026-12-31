@@ -96,6 +96,7 @@ func build(dest string) error {
 	if err := os.Mkdir(dest, 0700); err != nil {
 		return err
 	}
+	binaries := make(map[string][]byte, len(linux))
 	for _, t := range linux {
 		dir := filepath.Join(dest, t.dir)
 		if err := os.Mkdir(dir, 0700); err != nil {
@@ -105,6 +106,7 @@ func build(dest string) error {
 		if err != nil {
 			return err
 		}
+		binaries[t.arch] = data
 		fmt.Printf("%x  %s/sukashi\n", sha256.Sum256(data), t.dir)
 		w := wheel{t.tag, data, goLicense, unicodeLicense}
 		if err := w.write(dest, t.dir, "sukashi"); err != nil {
@@ -120,7 +122,7 @@ func build(dest string) error {
 			}
 		}
 	}
-	return nil
+	return writeNPM(dest, binaries, goLicense, unicodeLicense)
 }
 
 func main() {

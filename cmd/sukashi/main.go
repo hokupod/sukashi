@@ -1,4 +1,4 @@
-// Command sukashi scans exactly one trusted, explicit root, read-only.
+// Command sukashi reads one explicit source root or a bounded archive list.
 package main
 
 import (
@@ -7,19 +7,29 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/hokupod/sukashi/internal/artifact"
 	"github.com/hokupod/sukashi/internal/mcp"
 	"github.com/hokupod/sukashi/internal/scan"
+	"github.com/hokupod/sukashi/packagewire"
 	"github.com/hokupod/sukashi/report"
 )
 
 func render(args []string) (data []byte, code int) {
+	packages := len(args) > 0 && args[0] == "package"
 	// Never serialize a panic value or runtime error derived from the target.
 	defer func() {
 		if recover() != nil {
+			if packages {
+				data, code = packagewire.Encode(packagewire.Failure("internal"))
+				return
+			}
 			data, _ = report.Encode(report.Failure("internal"))
 			code = 2
 		}
 	}()
+	if packages {
+		return packagewire.Encode(artifact.Run(args[1:]))
+	}
 	human := len(args) == 3 && args[0] == "--human"
 	if human {
 		args = args[1:]

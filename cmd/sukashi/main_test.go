@@ -6,6 +6,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/hokupod/sukashi/packagewire"
 	"github.com/hokupod/sukashi/report"
 )
 
@@ -54,5 +55,21 @@ func TestBothViews(t *testing.T) {
 	out, exit := render([]string{"--human", "--", p})
 	if exit != 1 || bytes.Contains(out, []byte("ordinary")) || !bytes.Contains(out, []byte("content context space")) {
 		t.Fatal("human view")
+	}
+}
+
+func TestPackageUsageIsClosed(t *testing.T) {
+	for _, args := range [][]string{{"package"}, {"package", "other"}, {"package", "--", "relative"}} {
+		var out bytes.Buffer
+		code := run(args, &out)
+		r, err := packagewire.Check(out.Bytes(), code)
+		if err != nil || code != 2 || r.Error == "internal" || bytes.Contains(out.Bytes(), []byte("relative")) {
+			t.Fatal("package failure")
+		}
+	}
+	for _, short := range []bool{false, true} {
+		if run([]string{"package"}, broken{short}) != 2 {
+			t.Fatal("package write failure")
+		}
 	}
 }

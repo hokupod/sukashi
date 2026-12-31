@@ -7,11 +7,13 @@ const stableVersion = /^(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}$/
 const sha512 = /^sha512-[A-Za-z0-9+/]{85}[AQgw]==$/
 const typedArrayPrototype = Object.getPrototypeOf(Uint8Array.prototype)
 
-function denied() {
+function denied(partialPair = false) {
   return [{
     level: 'fatal',
     package: 'sukashi-policy',
-    description: 'Package verification incomplete.',
+    description: partialPair
+      ? 'Incomplete local pair. Recheck both archives and use a full offline install with a new project and empty cache.'
+      : 'Package verification incomplete.',
   }]
 }
 
@@ -137,9 +139,9 @@ function localScanner(files) {
       try {
         if (!plainRecord(input, ['packages'])) return denied()
         const records = input.packages
-        if (!plainArray(records, files.size)) return denied()
+        if (!plainArray(records, 1, files.size)) return denied()
         const remaining = new Map(files)
-        for (let i = 0; i < files.size; i++) {
+        for (let i = 0; i < records.length; i++) {
           const record = records[i]
           if (!plainRecord(record, packageFields)) return denied()
           const file = remaining.get(record.name)
@@ -147,7 +149,7 @@ function localScanner(files) {
               record.requestedRange !== 'file:' + file) return denied()
           remaining.delete(record.name)
         }
-        return []
+        return remaining.size === 0 ? [] : denied(true)
       } catch {
         return denied()
       }

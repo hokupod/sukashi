@@ -246,10 +246,21 @@ test('local pairs require one byte per slot and allow 16 MiB in total', async ()
   }
 })
 
-test('incomplete, duplicate or unmatched local notifications always return the fixed advisory', async () => {
+test('a single known member of a pair returns the fixed full-install diagnostic', async () => {
+  const pair = createLocalPairScanner(approvals, views)
+  for (const slot of [slot1, slot2]) {
+    assert.deepEqual(await pair.scan({ packages: [slot] }), [{
+      level: 'fatal',
+      package: 'sukashi-policy',
+      description: 'Incomplete local pair. Recheck both archives and use a full offline install with a new project and empty cache.',
+    }])
+  }
+})
+
+test('invalid or unmatched local notifications return the fixed default advisory', async () => {
   const pair = createLocalPairScanner(approvals, views)
   for (const packages of [
-    [], [slot1], [slot2], [slot1, slot1], [slot2, slot2], [slot1, slot2, slot1],
+    [], [local], [slot1, slot1], [slot2, slot2], [slot1, slot2, slot1],
     [slot1, null], new Array(2), [slot1, { ...slot2, name: 'ink' }],
     [slot1, localEntry(b.name, slot1.tarball)], [local, slot2],
     ...[

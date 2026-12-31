@@ -99,3 +99,9 @@ default:
 [従来の初期化](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)・[stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)・[版の扱い](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)・[要求メタデータ](https://modelcontextprotocol.io/specification/2026-07-28/basic/index)・[検出](https://modelcontextprotocol.io/specification/2026-07-28/server/discover)・[ツール](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)・[実際のパイプ試験](../dev/entry/mcp.go)
 
 Git index の取得経路は別途設計が必要。オブジェクトの型・サイズ・欠落、サブモジュール、外部フィルター、フックの信頼境界を評価する。コアは Git を起動しない。
+
+## 配布物の単発検査
+
+モデル起点で URL・パス・ロック・バージョンを選択させない。管理側が準備した配布物にだけ [専用 CLI](PACKAGES.md) を使う。ホストはタイムアウト・受信上限・標準エラー・終了値を確認し、最大 32 KiB の標準出力全体を [`packagewire.Check`](../packagewire/result.go) に渡す。期待したモード、列挙数、各 ID、必要なロック照合を確認する。構造検査用の相対 Schema 参照は手元の固定ファイルで解決する。モデルには検証済みの状態と必要最小限の数値だけを返し、準備やランチャーの診断、照合用の配布ファイル名・ハッシュを含めない。異常や不一致は必ず停止する。
+
+MCP の `sukashi_scan` に配布物の選択や取得の権限は追加していない。CI から検査する際は [固定した Action の例](ACTION.md) に従い、パッケージを導入するジョブと別に扱う。

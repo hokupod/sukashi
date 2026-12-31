@@ -6,6 +6,7 @@
 |---|---|---|
 | 直接バイナリ | 検証済みの静的 Go 実行物、Linux、procfs、対応するローカル FS、`openat2` | **推奨**。AI や CI の実行境界を最小にできる。Linux x86-64 で試験。Linux arm64 はクロスビルドのみ |
 | ローカル wheel ＋ uvx | 同じ実行物に加え、検証したローカル wheel、uvx / uv、ローカル Python、専用の一時領域 | **動作確認済み**。既に uv を使う開発者向け。パッケージの取得・ソースビルドなしで起動。検査本体は Python に依存しない |
+| ローカル npm パッケージ | 検証したランチャーと対応する OS / CPU 用パッケージ、固定した Node と npm | Linux x86-64 で Node 直接とオフライン npx を確認。Bun と bunx は未検証 |
 | Nix | 組織が固定して既に監査した nixpkgs と Go、ビルド環境 | [default.nix](../default.nix) は引数で pkgs を受け取る参考式。環境に Nix がないため評価・ビルドは未確認 |
 | レジストリや MCP からの自動取得 | 外部レジストリ、配布主体と更新経路の検証 | 将来案。PyPI、RubyGems、MCP Registry への登録や公開はしていない |
 
@@ -55,6 +56,7 @@ diff -rq "$base/artifacts" "$base/rebuild"
 | `dist/` | Linux x86-64 版と wheel |
 | `dist/linux-arm64/` | Linux arm64 版と wheel。クロスビルドと内容確認のみ |
 | `example-wheel/linux-x86_64/` | 同じバイナリを別の仮配布名で包んだ wheel 1 個 |
+| `npm/` | 固定バージョンのランチャーと Linux x64 / arm64 のパッケージ。3 個ともローカル試験用 |
 
 配布物を持っている場合は、署名を検証した後に各ディレクトリを `diff -rq` で照合する。署名時のマニフェストはすべての配布ファイルを対象とし、wheel 内の RECORD とは独立する。
 
@@ -86,3 +88,42 @@ printf '日本語\n' > "$trial/input/note"
     --from 'hokupod-sukashi==0.2.0' sukashi -- "$trial/input"
 )
 ```
+
+## ローカルの npm ランチャー
+
+[包装処理](../packaging/npm.go) は `private: true` の `@hokupod/sukashi` と、同じ版の `@hokupod/sukashi-linux-x64`、`@hokupod/sukashi-linux-arm64` を作ります。いずれも仮名です。インストールスクリプトはなく、依存は同じ版に固定したプラットフォーム別の optionalDependencies だけです。裸の npm 名は別の製品が使用しています。レジストリ取得や名前だけの実行は行いません。
+
+[ランチャー](../packaging/launcher.cjs) はスコープ直下に並べた同じ版のパッケージだけを使います。各 manifest と実行物のサイズ・SHA-256、通常ファイル、権限、配置を確認してから、固定した絶対パスで Go 実行物を呼び出します。シェル、ネットワーク、PATH 上の別の検査器への切替はありません。ランチャー自体、親ディレクトリ、Node、npm、インストール済みファイルの不変性は管理側で担保してください。確認から起動までの差し替えを防ぐ仕組みはランチャーにありません。
+
+以下は署名とハッシュを確認済みの**自作した配布物のみ**を新しい一時領域に配置し、合成テキストを読む例です。`TRUSTED_NODE_DIR` は事前に固定・検証した Node、npm、npx があるディレクトリの絶対パスです。対象のプロジェクト、依存、設定、ユーザーのキャッシュは使いません。環境側でも外部接続を止めます。
+
+```sh
+set -eu
+umask 077
+pkg="$PWD"
+stage="$(mktemp -d)"
+mkdir "$stage/home" "$stage/tmp" "$stage/cache" "$stage/input"
+printf '日本語\n' > "$stage/input/note"
+env -i HOME="$stage/home" TMPDIR="$stage/tmp" PATH="$TRUSTED_NODE_DIR:/usr/bin:/bin" \
+  LANG=C LC_ALL=C npm_config_cache="$stage/cache" npm_config_offline=true \
+  npm_config_userconfig=/dev/null npm_config_globalconfig="$stage/empty" \
+  npm_config_update_notifier=false npm_config_ignore_scripts=true \
+  npm_config_audit=false npm_config_fund=false npm_config_progress=false \
+  pkg="$pkg" stage="$stage" node="$TRUSTED_NODE_DIR" \
+  /bin/bash --noprofile --norc -eu <<'TEST'
+cd "$stage"
+printf '%s\n' '{"name":"isolated-sukashi-test","version":"1.0.0","private":true}' > package.json
+"$node/npm" install --offline --ignore-scripts --no-audit --no-fund \
+  --no-package-lock --save-exact "$pkg/npm/hokupod-sukashi-linux-x64-0.2.0.tgz" \
+  "$pkg/npm/hokupod-sukashi-0.2.0.tgz" > install.log 2> install.err
+test ! -s install.err
+cmp "$pkg/dist/sukashi" node_modules/@hokupod/sukashi-linux-x64/sukashi
+"$pkg/dist/sukashi" -- "$stage/input" > direct
+"$node/node" node_modules/@hokupod/sukashi/launcher.cjs -- "$stage/input" > via-node
+"$node/npx" --offline --no --ignore-scripts @hokupod/sukashi@0.2.0 -- "$stage/input" > via-npx
+cmp direct via-node
+cmp direct via-npx
+TEST
+```
+
+Node 24.22.3 と npm / npx 11.19.1 を使いました。`npx` 自体はランチャーが始まる前に解決やシェル起動を行い得ます。信頼する専用領域・環境と別のログ処理が必要です。AI での利用には、検査済みの実行物を直接起動し、[出力の契約を検証](INTEGRATION.md) する構成を推奨します。Bun の互換 API や配置が一致するかは未確認です。[Bun 用ポリシー](BUN.md) のテストとも区別してください。

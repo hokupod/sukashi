@@ -55,14 +55,21 @@ aliaswheel="$out/release/example-wheel/linux-x86_64/hokupod_sukashi-0.2.0-py3-no
 "$out/entry" -source "$PWD" -bin "$out/sukashi" -audit-only
 CGO_ENABLED=1 go test -buildvcs=false -count=1 -race ./...
 go test -buildvcs=false -count=1 -covermode=atomic \
-  -coverprofile="$out/core.cover" ./cmd/... ./internal/... ./report ./bridge
+  -coverprofile="$out/core.cover" ./cmd/... ./internal/... ./report ./bridge ./packagewire
 go tool cover -func="$out/core.cover"
 ```
 
 `-audit-only` にも `-wheel`、`-uvx`、`-uv`、必要に応じ `-alias` を追加できる。外側のランチャーでは外部接続の有無とプロセス起動数を確認する。トレースは調査用であり、モデルにも検査対象にも渡さない。
+
+## 他の配布物を導入前に検査する
+
+`go run -buildvcs=false ./dev/packagecheck -bin "$out/sukashi"` は配布物用 CLI の出力を独自に組み立てたバイト列と照合する。生成するのは新しいローカルの合成データだけ。作成した入力を残す方法と正常・文脈あり・照合失敗の例は [配布物の手順](PACKAGES.md) にある。追加の検証では [npm と npx のオフライン配置](DISTRIBUTION.md)、[Bun 形式の引き渡し試験](BUN.md)、[固定した Action のローカル試験範囲](ACTION.md) を参照する。
+
+同じ配布物を別の入口で比較する場合は、`package` 以降の引数を変更しない。標準出力を最大 32 KiB で受け、1 バイトでも超えたら破棄する。終了値、すべての出力バイトと標準エラーが空であることを照合する。読み取れなかった場合、想定外のプロセス終了や応答遅延も停止とする。
 
 ## 未検証の領域
 
 - OS が提供する権限とスナップショットの完全性。既存マウント上でフラグを観測した。マウント作成、実機での敵対的な同時変更、実プロジェクトの検査は行っていない。
 - 実クライアントと MCP の完全互換、Nix ビルド、Git staged、Lefthook の導入、実際の Codex / OMP 設定、他 OS での実行。MCP は専用パイプで限定した操作のみを検証した。
 - 実マルウェアの効果測定や復元は行わない。出力だけで安全性を判定して対象を自動実行しない。
+- Bun / bunx の実行、GitHub ホストのランナー、実レジストリのパッケージ、キャッシュやインストーラーの拘束、実際の発行・証明は未検証。検査は列挙されたものに限る。

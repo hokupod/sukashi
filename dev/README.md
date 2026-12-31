@@ -26,3 +26,9 @@
 `go build -buildvcs=false -o "$out/entry" ./dev/entry` で Linux 用の起動試験を用意する。`-source "$PWD" -bin "$out/sukashi"` で直接起動する。`-previous` は署名検証済みの旧版との照合専用。オフラインの配布試験では検証済みの `-wheel`、`-uvx`、`-uv` を明示する。仮名の固定版を置いた専用ディレクトリだけに `-alias` を使う。検証器のパス引数はすべて管理者の絶対パスで、モデルや検査対象から受け取らない。
 
 `-audit-only` は通常の行列試験の代わりに、閉じた出力パイプ、子プロセスだけに設定する FD 上限、システムコールを観測する。この任意試験は現在版だけを指定し、信頼済みの `/usr/bin/strace` と `/usr/bin/prlimit` がある隔離 Linux 環境で実行する。検査本体には観測機能も外部プロセスの起動もない。
+
+## 依存導入前の検査
+
+`go run -buildvcs=false ./dev/packagecheck -bin "$out/sukashi"` は `dev/fixtures` と Go 標準ライブラリだけを使い、短い合成テキストの配布物、ロック、出力の上限に対する実 CLI の応答を比較する。`-fixtures` で新しい絶対パスを渡した場合だけ入力を保存する。[再現例](../docs/PACKAGES.md) を参照。
+
+`dev/actioncheck` は [Action](../docs/ACTION.md) が標準出力を取り込んだ後、終了 0 の結果を製品の契約で再確認する小さなコマンド。参照実装には使わない。

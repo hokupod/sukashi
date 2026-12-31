@@ -1,6 +1,6 @@
 # sukashi（透かし）
 
-**ソースを実行する前に、見えにくい Unicode 文字を検査し、AI へ渡す情報を絞るツールです。** 0.2.0。Linux x86-64 で検証しました。実行物は Go 標準ライブラリと同梱の固定データだけで動きます。
+**ソースや依存パッケージを実行する前に、見えにくい Unicode 文字を検査します。** 入力の文章やファイル名は AI に渡しません。0.2.0 を基にした開発版です。Linux x86-64 で検証しました。検査本体は Go 標準ライブラリと同梱の固定データだけで動きます。
 
 GlassWorm に関連する不可視文字、双方向制御、私用領域、異常な制御文字などを静的に記録します。正規の日本語の異体字や絵文字は登録表と照合し、該当するものを正規用途の候補として残します。検出は悪性の確定を意味しません。検出なしでも実行の安全性は保証しません。
 
@@ -9,8 +9,17 @@ GlassWorm に関連する不可視文字、双方向制御、私用領域、異�
 | `sukashi -- /absolute/root` | 1 行の JSON。匿名 ID、種別、件数、最初の位置など |
 | `sukashi --human -- /absolute/root` | 人専用の数値表示。ID と階層順、デバイス、inode を照合 |
 | `sukashi mcp -- /absolute/root` | ローカル stdio。起動時の集計を返すツール `sukashi_scan` だけ |
+| `sukashi package -- /input/notes.zip` | .tgz、.zip、対応する .whl の静的検査。配布元の照合なし |
+| `sukashi package npm -- /input/package-lock.json /input/notes.tgz` | 指定した .tgz と npm の SHA-512、パッケージ名、版を照合 |
+| `sukashi package uv -- /input/uv.lock /input/notes-1.0-py3-none-any.whl` | 指定した wheel の SHA-256、サイズ、ファイル名、内部メタデータを照合 |
 
 どの経路でも本文、ファイル名、個別の検出文字やコードポイント、任意のエラー文を表示しません。モデルにパスを決めさせず、管理側から承認した読み取り専用のスナップショットを指定してください。
+
+### 依存を導入する前に
+
+別の信頼済み手順で取得した配布物を、変更不可の場所に固定してください。`package` が確認するのは列挙した配布物だけです。依存グラフ全体を許可する機能はありません。ロックも独立に承認し、インストール直前に同じバイト列を照合します。結果を見て未検査の環境やパッケージ管理コマンドを自動起動しないでください。
+
+出力は [配布物用の固定 JSON](packagewire/schema.json) です。未知のバイナリや未対応の形式は `incomplete` になります。[対応範囲と再現例](docs/PACKAGES.md)、[Bun との連携](docs/BUN.md)、[GitHub Action](docs/ACTION.md) を参照してください。通常のファイル検査や MCP がアーカイブの中まで調べることはありません。
 
 ## 試す
 
@@ -50,7 +59,7 @@ ID 2 の本文の 1 行 4 列、先頭から 9 バイトの位置で、全角空
 
 MCP の終了 0 は通常の EOF だけを表す。ツール結果の `status` と `isError` を確認する。[初期化とツール呼出しの例](docs/INTEGRATION.md) を参照。
 
-## 入出力の約束
+## 通常のファイル検査の約束
 
 - `sukashi [--human] -- /absolute/path`。対象は通常ファイル 1 個またはディレクトリ 1 個。ファイルシステムのルート `/`、相対パス、末尾のスラッシュ、余分な区切り、ドット成分は拒否する。検査対象の既定値はなく、標準入力のソース読み込みには対応しない。
 - **既定は 1 行の ASCII JSON**。対象内での連番、種別、判定、件数、最初の位置に限定する。内部での文字判定は UTF-8。標準出力は最大 32 KiB、詳細は 96 グループまで。超過時も総数を保持し、終了 2 を返す。
@@ -61,7 +70,7 @@ MCP の終了 0 は通常の EOF だけを表す。ツール結果の `status` �
 
 ## 配布物と環境
 
-Linux x86-64 のバイナリと wheel は直接起動、オフラインの `uvx`、`uv tool run` で確認しました。Linux arm64 はクロスビルドとパッケージ確認までです。macOS の検査機能は未対応です。[配布手順](docs/DISTRIBUTION.md) でオフライン起動と署名の前提を確認してください。
+Linux x86-64 は直接起動、Node、オフラインの `npx`、`uvx`、`uv tool run` で確認しました。Linux arm64 はクロスビルドと包装までです。macOS と Windows は検査未対応です。Bun 本体での動作は未確認です。[配布手順](docs/DISTRIBUTION.md) にローカルの利用例と各ランチャーの前提をまとめました。
 
 **同名の公開成果物があります。** 名前だけで取得せず、照合済みのローカルファイルを絶対パスで指定してください。別の配布名を想定したオフライン検証例も同梱しています。実行名は常に `sukashi` です。レジストリの登録可否や権利は [公開名の調査](docs/RESEARCH.md) だけでは判断できません。
 
@@ -86,9 +95,10 @@ go test -buildvcs=false -count=1 ./...
 go vet -buildvcs=false ./...
 go build -buildvcs=false -trimpath -pgo=off -ldflags='-s -w -buildid=' -o "$out/sukashi" ./cmd/sukashi
 go run -buildvcs=false ./dev/entry -source "$PWD" -bin "$out/sukashi"
+go run -buildvcs=false ./dev/packagecheck -bin "$out/sukashi"
 ```
 
-`dev/entry` は、合成した通常ファイル、制限値前後の入力、リンク、FIFO と実際の stdio パイプだけを使う開発用テストです。アプリ本体にはリンクされません。詳細な手順は [再検証](docs/VERIFICATION.md) を参照してください。
+`dev/entry` は合成した通常ファイル、制限値前後の入力、リンク、FIFO と実際の stdio パイプを使います。`dev/packagecheck` は短い合成テキストから自作した配布物とロックで終了値と出力を比較します。これらの開発用コマンドは本体にリンクされません。詳細は [再検証](docs/VERIFICATION.md) を参照してください。
 
 ## 設計資料
 

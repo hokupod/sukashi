@@ -1,0 +1,612 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Veilscope machine report v1",
+  "description": "Structural contract. Also enforce the byte bound, canonical encoding, cross-field checks, clean stderr and exit code with report.Check and a trusted host.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "entries",
+    "files",
+    "context",
+    "review",
+    "suspicious",
+    "issues",
+    "omitted",
+    "records"
+  ],
+  "properties": {
+    "schema": {
+      "const": "veilscope.v1"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "clean",
+        "findings",
+        "incomplete"
+      ]
+    },
+    "entries": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "files": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "context": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 69738880
+    },
+    "review": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 69738880
+    },
+    "suspicious": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 69738880
+    },
+    "issues": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 69738880
+    },
+    "omitted": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 69738880
+    },
+    "records": {
+      "type": "array",
+      "maxItems": 96,
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "clean"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "context": {
+            "const": 0
+          },
+          "review": {
+            "const": 0
+          },
+          "suspicious": {
+            "const": 0
+          },
+          "issues": {
+            "const": 0
+          },
+          "omitted": {
+            "const": 0
+          },
+          "entries": {
+            "minimum": 1
+          },
+          "files": {
+            "minimum": 1
+          },
+          "records": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "findings"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "issues": {
+            "const": 0
+          },
+          "omitted": {
+            "const": 0
+          },
+          "files": {
+            "minimum": 1
+          },
+          "records": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "incomplete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "records": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "omitted": {
+            "minimum": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "records": {
+            "minItems": 96
+          },
+          "status": {
+            "const": "incomplete"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "scope",
+        "kind",
+        "level",
+        "count",
+        "offset",
+        "line",
+        "column"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "run",
+            "entry",
+            "name",
+            "content"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "usage",
+            "unsupported_platform",
+            "unsupported_kernel",
+            "descriptor_error",
+            "internal",
+            "no_files",
+            "unavailable",
+            "changed",
+            "link",
+            "hardlink",
+            "special",
+            "mount",
+            "unsupported_filesystem",
+            "entry_limit",
+            "depth_limit",
+            "path_limit",
+            "file_limit",
+            "total_limit",
+            "metadata_error",
+            "directory_error",
+            "read_error",
+            "close_error",
+            "bidi",
+            "control",
+            "separator",
+            "noncharacter",
+            "space",
+            "variation",
+            "join_control",
+            "tag",
+            "bom",
+            "default_ignorable",
+            "format",
+            "private_use",
+            "blank",
+            "invalid_utf8",
+            "nul_or_binary",
+            "unsupported_encoding",
+            "unsupported_format"
+          ]
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "context",
+            "review",
+            "suspicious",
+            "incomplete"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4194304
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4194303
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4194304
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4194304
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "run"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "const": 0
+              },
+              "offset": {
+                "const": 0
+              },
+              "line": {
+                "const": 0
+              },
+              "column": {
+                "const": 0
+              },
+              "level": {
+                "const": "incomplete"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "usage",
+                  "unsupported_platform",
+                  "unsupported_kernel",
+                  "descriptor_error",
+                  "internal",
+                  "no_files"
+                ]
+              },
+              "count": {
+                "const": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "entry"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "offset": {
+                "const": 0
+              },
+              "line": {
+                "const": 0
+              },
+              "column": {
+                "const": 0
+              },
+              "id": {
+                "minimum": 1
+              },
+              "level": {
+                "const": "incomplete"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unsupported_kernel",
+                  "unavailable",
+                  "changed",
+                  "link",
+                  "hardlink",
+                  "special",
+                  "mount",
+                  "unsupported_filesystem",
+                  "entry_limit",
+                  "depth_limit",
+                  "path_limit",
+                  "file_limit",
+                  "total_limit",
+                  "metadata_error",
+                  "directory_error",
+                  "read_error",
+                  "close_error"
+                ]
+              },
+              "count": {
+                "const": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "name",
+                  "content"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "minimum": 1
+              },
+              "line": {
+                "minimum": 1
+              },
+              "column": {
+                "minimum": 1
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "bidi",
+                  "control",
+                  "separator",
+                  "noncharacter",
+                  "space",
+                  "variation",
+                  "join_control",
+                  "tag",
+                  "bom",
+                  "default_ignorable",
+                  "format",
+                  "private_use",
+                  "blank",
+                  "invalid_utf8",
+                  "nul_or_binary",
+                  "unsupported_encoding",
+                  "unsupported_format"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "name"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "bidi",
+                  "control",
+                  "separator",
+                  "noncharacter",
+                  "space",
+                  "variation",
+                  "join_control",
+                  "tag",
+                  "bom",
+                  "default_ignorable",
+                  "format",
+                  "private_use",
+                  "blank",
+                  "invalid_utf8"
+                ]
+              },
+              "count": {
+                "maximum": 255
+              },
+              "offset": {
+                "maximum": 254
+              },
+              "line": {
+                "maximum": 255
+              },
+              "column": {
+                "maximum": 255
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "invalid_utf8",
+                  "nul_or_binary",
+                  "unsupported_encoding",
+                  "unsupported_format"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "level": {
+                "const": "incomplete"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "bidi",
+                  "control",
+                  "separator",
+                  "noncharacter"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "level": {
+                "const": "suspicious"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "space"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "review",
+                  "context"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "variation",
+                  "join_control",
+                  "tag",
+                  "bom"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "context",
+                  "review",
+                  "suspicious"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "default_ignorable",
+                  "format",
+                  "private_use",
+                  "blank"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "level": {
+                "type": "string",
+                "enum": [
+                  "review",
+                  "suspicious"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "bom"
+              },
+              "level": {
+                "const": "context"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "scope": {
+                "const": "content"
+              },
+              "offset": {
+                "const": 0
+              },
+              "count": {
+                "const": 1
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

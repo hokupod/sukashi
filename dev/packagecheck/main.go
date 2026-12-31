@@ -36,6 +36,32 @@ func (s sample) expected() string {
 	return fmt.Sprintf(`{"schema":"sukashi.package.v1","scope":"listed_artifacts","mode":"%s","status":"%s","error":"%s","items":[%s]}`+"\n", s.mode, s.status, s.issue, strings.Join(s.items, ","))
 }
 
+// One short sentence per member makes the group count independent of the
+// scanner's aggregation algorithm. The last member uses an unlisted format.
+func bounded(write func(string, []byte) string) []sample {
+	var files []fixtures.File
+	var records []string
+	for i := 1; i <= 96; i++ {
+		files = append(files, fixtures.File{Name: fmt.Sprintf("line%d.txt", i), Text: "あ\u3000い"})
+		records = append(records, fmt.Sprintf(`{"id":%d,"scope":"content","kind":"space","level":"context","count":1,"offset":3,"line":1,"column":2}`, i))
+	}
+	full := write("records.zip", fixtures.ZIP(files...))
+	files = append(files, fixtures.File{Name: "extra.bin", Text: "note"})
+	cut := write("omitted.zip", fixtures.ZIP(files...))
+	detail := strings.Join(records, ",")
+	read := fmt.Sprintf(inner, "findings", 96, 96, 96, 0, detail)
+	partial := fmt.Sprintf(`{"schema":"sukashi.v1","status":"incomplete","entries":97,"files":96,"context":96,"review":0,"suspicious":0,"issues":1,"omitted":1,"records":[%s]}`, detail)
+	var triple []string
+	for id := 1; id <= 3; id++ {
+		triple = append(triple, result(id, "zip", "findings", "none", false, false, 0, 0, read))
+	}
+	return []sample{
+		{"inspect", "findings", "none", []string{"--", full, full, full}, triple},
+		{"none", "incomplete", "output_limit", []string{"--", full, full, full, full}, nil},
+		{"inspect", "incomplete", "none", []string{"--", cut}, []string{result(1, "zip", "incomplete", "none", false, false, 0, 1, partial)}},
+	}
+}
+
 func cases(dir string) ([]sample, error) {
 	var writeErr error
 	write := func(name string, b []byte) string {
@@ -67,7 +93,7 @@ func cases(dir string) ([]sample, error) {
 	fail := func(format, problem string) []string {
 		return []string{result(1, format, "incomplete", problem, false, false, 0, 0, "null")}
 	}
-	return []sample{
+	tests := []sample{
 		{"none", "incomplete", "usage", nil, nil},
 		{"none", "incomplete", "input", []string{"--", missing}, nil},
 		{"inspect", "clean", "none", []string{"--", plain, n, w}, []string{clean(1, "zip", 1, false, false), clean(2, "tgz", 2, false, false), clean(3, "whl", 4, false, false)}},
@@ -81,7 +107,8 @@ func cases(dir string) ([]sample, error) {
 		{"uv", "clean", "none", []string{"uv", "--", ul, w, w}, []string{clean(1, "whl", 4, true, false), clean(2, "whl", 4, true, true)}},
 		{"uv", "incomplete", "none", []string{"uv", "--", wrongLock, w}, fail("whl", "binding")},
 		{"none", "incomplete", "lock", []string{"uv", "--", lock, w}, nil},
-	}, writeErr
+	}
+	return append(tests, bounded(write)...), writeErr
 }
 
 type capture struct {

@@ -1,0 +1,17 @@
+/sukashi
+/observe
+/dist/
+/build/
+/evidence/
+/internal/ucd/tables_gen.go
+/result
+*.test
+*.cover
+*.whl
+*.bundle
+*.pem
+*.key
+*.sig
+*.tgz
+*.zip
+node_modules/

@@ -7,6 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/hokupod/sukashi/internal/mcp"
 	"github.com/hokupod/sukashi/internal/scan"
 	"github.com/hokupod/sukashi/report"
 )
@@ -50,7 +51,22 @@ func run(args []string, out io.Writer) int {
 	return code
 }
 
+func serve(args []string, in io.Reader, out io.Writer) (code int) {
+	defer func() {
+		if recover() != nil {
+			code = 2
+		}
+	}()
+	if len(args) != 2 || args[0] != "--" {
+		return 2
+	}
+	return mcp.Serve(in, out, scan.Scan(args[1]).Report)
+}
+
 func main() {
 	signal.Ignore(syscall.SIGPIPE)
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		os.Exit(serve(os.Args[2:], os.Stdin, os.Stdout))
+	}
 	os.Exit(run(os.Args[1:], os.Stdout))
 }

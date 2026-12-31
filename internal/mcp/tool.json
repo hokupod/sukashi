@@ -1,6 +1,6 @@
 {
   "name": "sukashi_scan",
-  "description": "Review one pre-authorized frozen source tree. Return bounded counts only. Findings require human review.",
+  "description": "Report counts from one startup scan of the pre-authorized frozen tree. Findings require human review.",
   "inputSchema": {
     "type": "object",
     "properties": {},

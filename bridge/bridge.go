@@ -3,13 +3,12 @@
 package bridge
 
 import (
-	"bytes"
 	"encoding/json"
 
 	"github.com/hokupod/sukashi/report"
 )
 
-// Summary is the only data intended for the model in this stricter example.
+// Summary is the only data intended for the model by the stdio server.
 // Location details remain on the trusted side of the host.
 type Summary struct {
 	Schema     string `json:"schema"`
@@ -26,17 +25,6 @@ const ToolName = "sukashi_scan"
 
 func blocked() Summary { return Summary{Schema: schema, Status: report.Incomplete, Issues: 1} }
 
-// AcceptTool is checked BEFORE scanning. A request can select no paths,
-// flags, filters or environment. An actual transport must also bound the
-// outer JSON-RPC envelope, reject duplicate keys and enforce authorization.
-func AcceptTool(name string, arguments []byte) bool {
-	if name != ToolName || len(arguments) > 32 {
-		return false
-	}
-	a := bytes.Trim(arguments, " \r\n\t")
-	return len(a) >= 2 && a[0] == '{' && a[len(a)-1] == '}' && len(bytes.Trim(a[1:len(a)-1], " \r\n\t")) == 0
-}
-
 // Reduce consumes a completed, bounded capture. completed must be false on
 // launch/read errors, deadline, signals or overflow. Do not forward stderr.
 func Reduce(stdout []byte, exit int, completed, hasStderr bool) Summary {
@@ -50,8 +38,7 @@ func Reduce(stdout []byte, exit int, completed, hasStderr bool) Summary {
 	return Summary{schema, r.Status, r.Context, r.Review, r.Suspicious, r.Issues, r.Omitted}
 }
 
-// ToolResult is just a typed result body. It has no protocol framing,
-// discovery, request IDs, initialization or transport implementation.
+// ToolResult is the immutable payload shared by both protocol profiles.
 type ToolResult struct {
 	Structured Summary `json:"structuredContent"`
 	Content    []Text  `json:"content"`

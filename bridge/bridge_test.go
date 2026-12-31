@@ -8,19 +8,6 @@ import (
 	"github.com/hokupod/sukashi/report"
 )
 
-func TestToolHasNoArguments(t *testing.T) {
-	if !AcceptTool(ToolName, []byte(" { }\n")) {
-		t.Fatal("expected empty object")
-	}
-	for _, s := range []string{"", "null", "[]", "{}{}", "{\"path\":\"a\"}", "{\"human\":true}", "{\"args\":[]}"} {
-		if AcceptTool(ToolName, []byte(s)) {
-			t.Fatal("accepted parameters")
-		}
-	}
-	if AcceptTool("other", []byte("{}")) {
-		t.Fatal("wrong tool")
-	}
-}
 func TestOnlyTrustedSummary(t *testing.T) {
 	r := report.New()
 	r.Entries = 2

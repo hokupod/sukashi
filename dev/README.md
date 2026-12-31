@@ -33,4 +33,6 @@
 
 `dev/buncheck` は Linux x86-64 専用の任意試験。`sukashi_bun` タグが必要で、通常のビルドや単体試験から Bun を呼び出すことはない。[Bun 検証手順](../docs/BUN.md) に従い、専用の使い捨て環境で実行する。検査器の `package npm`、Bun のコールバック、一時キャッシュと配置先、`bunx --bun` での起動を個別に確認する。
 
+[TestLocalPairUpdates](buncheck/updates_test.go) は Go、検査器、固定した Bun で実行できる。自作の 2 件を毎回検査し、すでに専用キャッシュがある場合も最終配置を元のテキストと照合する。
+
 `dev/actioncheck` は [Action](../docs/ACTION.md) が標準出力を取り込んだ後、終了 0 の結果を製品の契約で再確認する小さなコマンド。参照実装には使わない。

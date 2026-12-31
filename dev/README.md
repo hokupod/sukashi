@@ -31,4 +31,6 @@
 
 `go run -buildvcs=false ./dev/packagecheck -bin "$out/sukashi"` は `dev/fixtures` と Go 標準ライブラリだけを使い、短い合成テキストの配布物、ロック、出力の上限に対する実 CLI の応答を比較する。`-fixtures` で新しい絶対パスを渡した場合だけ入力を保存する。[再現例](../docs/PACKAGES.md) を参照。
 
+`dev/buncheck` は Linux x86-64 専用の任意試験。`sukashi_bun` タグが必要で、通常のビルドや単体試験から Bun を呼び出すことはない。[Bun 検証手順](../docs/BUN.md) に従い、専用の使い捨て環境で実行する。検査器の `package npm`、Bun のコールバック、一時キャッシュと配置先、`bunx --bun` での起動を個別に確認する。
+
 `dev/actioncheck` は [Action](../docs/ACTION.md) が標準出力を取り込んだ後、終了 0 の結果を製品の契約で再確認する小さなコマンド。参照実装には使わない。

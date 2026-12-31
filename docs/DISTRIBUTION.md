@@ -6,7 +6,7 @@
 |---|---|---|
 | 直接バイナリ | 検証済みの静的 Go 実行物、Linux、procfs、対応するローカル FS、`openat2` | **推奨**。AI や CI の実行境界を最小にできる。Linux x86-64 で試験。Linux arm64 はクロスビルドのみ |
 | ローカル wheel ＋ uvx | 同じ実行物に加え、検証したローカル wheel、uvx / uv、ローカル Python、専用の一時領域 | **動作確認済み**。既に uv を使う開発者向け。パッケージの取得・ソースビルドなしで起動。検査本体は Python に依存しない |
-| ローカル npm パッケージ | 検証したランチャーと対応する OS / CPU 用パッケージ、固定した Node と npm | Linux x86-64 で Node 直接とオフライン npx を確認。Bun と bunx は未検証 |
+| ローカル npm パッケージ | 検証したランチャーと対応する OS / CPU 用パッケージ、固定した Node と npm または Bun | Linux x86-64 で Node、npx、Bun 1.5.0、bunx、bunx --bun をオフラインで確認。既定の bunx は Node を使う |
 | Nix | 組織が固定して既に監査した nixpkgs と Go、ビルド環境 | [default.nix](../default.nix) は引数で pkgs を受け取る参考式。環境に Nix がないため評価・ビルドは未確認 |
 | レジストリや MCP からの自動取得 | 外部レジストリ、配布主体と更新経路の検証 | 将来案。PyPI、RubyGems、MCP Registry への登録や公開はしていない |
 
@@ -126,4 +126,62 @@ cmp direct via-npx
 TEST
 ```
 
-Node 24.22.3 と npm / npx 11.19.1 を使いました。`npx` 自体はランチャーが始まる前に解決やシェル起動を行い得ます。信頼する専用領域・環境と別のログ処理が必要です。AI での利用には、検査済みの実行物を直接起動し、[出力の契約を検証](INTEGRATION.md) する構成を推奨します。Bun の互換 API や配置が一致するかは未確認です。[Bun 用ポリシー](BUN.md) のテストとも区別してください。
+Node 24.22.3 と npm / npx 11.19.1 を使いました。`npx` 自体はランチャーが始まる前に解決やシェル起動を行い得ます。信頼する専用領域・環境と別のログ処理が必要です。AI での利用には、検査済みの実行物を直接起動し、[出力の契約を検証](INTEGRATION.md) する構成を推奨します。
+
+## ローカルの Bun と bunx
+
+[Bun 1.5.0 の署名とハッシュ](BUN.md) を確認した Linux x86-64 で試しました。`bunx` は [公式仕様](https://bun.com/docs/pm/bunx) に従って通常はランチャーの shebang にある Node を使います。`--bun` では Bun がランチャーを読みます。どちらも同じ Go 実行物を起動します。作業ディレクトリやその祖先にある `node_modules/.bin`、設定、`.env` を探し得るため、検査対象の中から起動しないでください。専用の信頼済み作業場所と、ネットワークを遮断した使い捨ての実行環境を使います。
+
+`--bun` の実測では、`TMPDIR` を指定しても [Bun が一時的な node リンクに使う場所](https://github.com/oven-sh/bun/blob/9749a871ac9f4fec0bc51eea60116890314e5e37/src/install/lib.rs#L411) は `/tmp` 配下でした。`/tmp` も分離します。`--no-install` を指定し、空の環境でローカルに存在しない場合に終了 1 となることを確認しました。既存のキャッシュからの選択やすべての通信をこのオプションだけで防げるとは限りません。
+
+次の例では、署名確認済みの配布物直下で、固定した 0.2.0 の自作 .tgz を 2 個だけ使います。`SUKASHI_BUN_DIR` は検証済みの `bun` とそれを指す `bunx` を置いた絶対パス、`TRUSTED_NODE_DIR` は前の例と同じです。Bun は版を付けて要求するとローカルのパッケージを使わないため、版は配置時のファイルとハッシュで固定します。公開パッケージの取得は行いません。
+
+```sh
+set -eu
+umask 077
+stage="$(mktemp -d)"
+mkdir "$stage/home" "$stage/tmp" "$stage/cache" "$stage/input"
+printf '日本語\n' > "$stage/input/note"
+env -i PATH="$TRUSTED_NODE_DIR:/usr/bin:/bin" HOME="$stage/home" TMPDIR="$stage/tmp" \
+  BUN_CONFIG_NO_TELEMETRY=1 DO_NOT_TRACK=1 BUN_INSTALL="$stage/install" \
+  BUN_INSTALL_CACHE_DIR="$stage/cache" BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 \
+  pkg="$PWD" stage="$stage" bin="$SUKASHI_BUN_DIR" \
+  /bin/bash --noprofile --norc -eu <<'TEST'
+cd "$stage"
+test "$bin/bun" -ef "$bin/bunx"
+cp "$pkg/npm/hokupod-sukashi-0.2.0.tgz" "$pkg/npm/hokupod-sukashi-linux-x64-0.2.0.tgz" .
+sha256sum --strict -c - > checks.log <<'SUMS'
+db8567843ff3386c7abf7558e2ec9b6e9d681a4f8928085b00d9f096e0545995  hokupod-sukashi-0.2.0.tgz
+0ad77d15d1cab0ed5ed14105cdfce01da35aca239e336924eec478a9c5a6e8bd  hokupod-sukashi-linux-x64-0.2.0.tgz
+SUMS
+cat > package.json <<'JSON'
+{
+  "name": "sukashi-local-runner", "private": true, "version": "1.0.0",
+  "dependencies": {
+    "@hokupod/sukashi": "file:./hokupod-sukashi-0.2.0.tgz",
+    "@hokupod/sukashi-linux-x64": "file:./hokupod-sukashi-linux-x64-0.2.0.tgz"
+  }
+}
+JSON
+"$bin/bun" install --offline --ignore-scripts --no-env-file --backend copyfile --no-save \
+  > install.log 2> install.err
+script="$stage/node_modules/@hokupod/sukashi/launcher.cjs"
+test "$(readlink -f node_modules/.bin/sukashi)" = "$script"
+printf '%s  %s\n' c4e93d3983b1c513c433e33342a3bcc28537d5d676d8d06cc9cf96cae561e0fd \
+  "$script" | sha256sum --strict -c - >> checks.log
+cmp "$pkg/dist/sukashi" node_modules/@hokupod/sukashi-linux-x64/sukashi
+"$pkg/dist/sukashi" -- "$stage/input" > direct 2> direct.err
+"$bin/bunx" --no-install --ignore-scripts --package @hokupod/sukashi sukashi \
+  -- "$stage/input" > via-node 2> node.err
+"$bin/bunx" --bun --no-install --ignore-scripts --package @hokupod/sukashi sukashi \
+  -- -- "$stage/input" > via-bun 2> bun.err
+test -s direct
+test ! -s direct.err
+test ! -s node.err
+test ! -s bun.err
+cmp direct via-node
+cmp direct via-bun
+TEST
+```
+
+通常の `bunx` では `sukashi` の後に CLI 引数をそのまま置きます。`bunx --bun` ではその前に `--` を 1 個挟みます。上の例ではファイル指定用と合わせて 2 個です。配布物の照合では後者の末尾が `sukashi -- package npm -- "$lock" "$archive"` になります。ランチャーの失敗出力を検査結果として採用しません。検査器の起動と [Bun の導入判定](BUN.md) は独立しています。

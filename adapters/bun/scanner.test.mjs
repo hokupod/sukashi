@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
-import { createScanner, scanner } from './scanner.mjs'
+import { createLocalScanner, createScanner, scanner } from './scanner.mjs'
 
 const denied = [{
   level: 'fatal',
@@ -9,12 +10,12 @@ const denied = [{
   description: 'Package verification incomplete.',
 }]
 
-function artifact(name, version = '1.2.3') {
+function artifact(name, version = '1.2.3', bytes = name) {
   const base = name.split('/').at(-1)
   return {
     name, version,
     tarball: `https://registry.npmjs.org/${name}/-/${base}-${version}.tgz`,
-    integrity: 'sha512-' + createHash('sha512').update(name).digest('base64'),
+    integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64'),
   }
 }
 
@@ -115,4 +116,78 @@ test('admission stops beyond the eight-artifact batch limit', async () => {
     const adapter = createScanner(evidence(...batch), evidence(...batch))
     assert.deepEqual(await adapter.scan(request(...batch)), count === 8 ? [] : denied)
   }
+})
+
+const local = {
+  name: a.name,
+  version: './artifact.tgz',
+  requestedRange: 'file:./artifact.tgz',
+  tarball: './artifact.tgz',
+}
+const localRequest = { packages: [local] }
+const staged = new TextEncoder().encode(a.name)
+
+test('local admission binds one frozen approval to the staged byte view', async () => {
+  for (const bytes of [staged, Buffer.from(' paper ').subarray(1, 6)]) {
+    const adapter = createLocalScanner(first, bytes)
+    assert.equal(adapter.version, '1')
+    assert.deepEqual(await adapter.scan(localRequest), [])
+    assert.deepEqual(await adapter.scan(request(a)), denied)
+  }
+  const scoped = createLocalScanner(evidence(b), Buffer.from(b.name))
+  assert.deepEqual(await scoped.scan({ packages: [{ ...local, name: b.name }] }), [])
+  assert.deepEqual(await scoped.scan(localRequest), denied)
+  assert.deepEqual(await scanner.scan(localRequest), denied)
+  assert.deepEqual(await check.scan(localRequest), denied)
+})
+
+test('invalid approvals and mismatched bytes yield the deny-only scanner', () => {
+  for (const invalid of [
+    undefined, evidence(), [first[0]], Object.freeze([a]), evidence(a, a), evidence(a, b),
+    evidence({ ...a, integrity: b.integrity }), evidence({ ...a, tarball: local.tarball }),
+    evidence({ ...a, extra: 'fixture' }), evidence({ ...a, version: undefined }),
+  ]) {
+    assert.equal(createLocalScanner(invalid, staged), scanner)
+  }
+  for (const bytes of [undefined, a.name, Array.from(staged), staged.buffer, Buffer.from('linen')]) {
+    assert.equal(createLocalScanner(first, bytes), scanner)
+  }
+})
+
+test('local bytes must be Uint8Array data between 1 byte and 16 MiB inclusive', async () => {
+  const limit = 16 * 1024 * 1024
+  for (const size of [0, 1, limit, limit + 1]) {
+    const bytes = new Uint8Array(size)
+    const approved = evidence(artifact(a.name, a.version, bytes))
+    const expected = size === 1 || size === limit ? [] : denied
+    assert.deepEqual(await createLocalScanner(approved, bytes).scan(localRequest), expected)
+  }
+  const words = new Uint16Array([1])
+  assert.equal(createLocalScanner(evidence(artifact(a.name, a.version, words)), words), scanner)
+  const shared = new Uint8Array(new SharedArrayBuffer(staged.length))
+  shared.set(staged)
+  assert.equal(createLocalScanner(first, shared), scanner)
+})
+
+test('only the exact single local tarball request passes, without echoing input', async () => {
+  const adapter = createLocalScanner(first, staged)
+  for (const input of [
+    undefined, null, {}, { ...localRequest, detail: 'fixture' },
+    { packages: [] }, { packages: [local, local] }, { packages: new Array(1) },
+    { packages: Object.assign([local], { extra: 'fixture' }) },
+    { packages: [null] }, { packages: [Object.create(local)] },
+    { packages: [Object.defineProperty({ ...local }, 'name', { enumerable: false })] },
+    ...[
+      { name: b.name }, { version: a.version }, { requestedRange: 'file:artifact.tgz' },
+      { tarball: './another.tgz' }, { integrity: a.integrity },
+    ].map(fields => ({ packages: [{ ...local, ...fields }] })),
+  ]) {
+    assert.deepEqual(await adapter.scan(input), denied)
+  }
+  for (const key of Object.keys(local)) {
+    const partial = { ...local }
+    delete partial[key]
+    assert.deepEqual(await adapter.scan({ packages: [partial] }), denied)
+  }
+  assert.deepEqual(await adapter.scan(localRequest), [])
 })

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
-import { createLocalScanner, createScanner, scanner } from './scanner.mjs'
+import { createLocalPairScanner, createLocalScanner, createScanner, scanner } from './scanner.mjs'
 
 const denied = [{
   level: 'fatal',
@@ -118,12 +118,10 @@ test('admission stops beyond the eight-artifact batch limit', async () => {
   }
 })
 
-const local = {
-  name: a.name,
-  version: './artifact.tgz',
-  requestedRange: 'file:./artifact.tgz',
-  tarball: './artifact.tgz',
+function localEntry(name, file) {
+  return { name, version: file, requestedRange: 'file:' + file, tarball: file }
 }
+const local = localEntry(a.name, './artifact.tgz')
 const localRequest = { packages: [local] }
 const staged = new TextEncoder().encode(a.name)
 
@@ -190,4 +188,76 @@ test('only the exact single local tarball request passes, without echoing input'
     assert.deepEqual(await adapter.scan({ packages: [partial] }), denied)
   }
   assert.deepEqual(await adapter.scan(localRequest), [])
+})
+
+const approvals = evidence(a, b)
+const views = [staged, Buffer.from(' @sample/pencil ').subarray(1, -1)]
+const slot1 = localEntry(a.name, './artifact-1-1.2.3.tgz')
+const slot2 = localEntry(b.name, './artifact-2-1.2.3.tgz')
+const pairRequest = { packages: [slot1, slot2] }
+
+test('local pairs bind approval order to slots and accept either notification order', async () => {
+  const pair = createLocalPairScanner(approvals, views)
+  assert.equal(pair.version, '1')
+  assert.deepEqual(await pair.scan(pairRequest), [])
+  assert.deepEqual(await pair.scan({ packages: [slot2, slot1] }), [])
+  assert.deepEqual(await pair.scan(localRequest), denied)
+  assert.deepEqual(await createLocalScanner(first, staged).scan(pairRequest), denied)
+  assert.equal(createLocalScanner(approvals, views), scanner)
+
+  const updated = artifact(b.name, '1.2.4', 'pencil 2')
+  const next = createLocalPairScanner(evidence(a, updated), [staged, Buffer.from('pencil 2')])
+  const nextRequest = { packages: [slot1, localEntry(b.name, './artifact-2-1.2.4.tgz')] }
+  assert.deepEqual(await next.scan(nextRequest), [])
+  assert.deepEqual(await next.scan(pairRequest), denied)
+  assert.deepEqual(await pair.scan(nextRequest), denied)
+})
+
+test('local pairs require both frozen approvals and an exact dense array of matching views', () => {
+  for (const invalid of [
+    first, evidence(a, a), evidence(a, b, artifact('ink')), [...approvals],
+    Object.freeze([first[0], b]), evidence(b, a), evidence(artifact(a.name, '1.2'), b),
+    evidence(a, { ...b, tarball: slot2.tarball }), evidence(a, { ...b, extra: true }),
+  ]) {
+    assert.equal(createLocalPairScanner(invalid, views), scanner)
+  }
+  const shared = new Uint8Array(new SharedArrayBuffer(views[1].length))
+  shared.set(views[1])
+  for (const invalid of [
+    undefined, staged, [staged], new Array(2), [...views, staged], { ...views, length: 2 },
+    Object.defineProperty([...views], 1, { enumerable: false }),
+    Object.assign([...views], { extra: true }), [staged, shared], [staged, b.name],
+    [views[1], staged], [staged, staged], [views[1], views[1]],
+  ]) {
+    assert.equal(createLocalPairScanner(approvals, invalid), scanner)
+  }
+  const repeated = evidence(a, artifact(b.name, b.version, staged))
+  assert.equal(createLocalPairScanner(repeated, [staged, staged.slice()]), scanner)
+})
+
+test('local pairs require one byte per slot and allow 16 MiB in total', async () => {
+  const limit = 16 * 1024 * 1024
+  for (const [left, right, expected] of [
+    [0, 1, denied], [1, 0, denied], [1, limit - 1, []], [limit, 1, denied],
+  ]) {
+    const bytes = [new Uint8Array(left), new Uint8Array(right)]
+    const approved = evidence(artifact(a.name, a.version, bytes[0]), artifact(b.name, b.version, bytes[1]))
+    assert.deepEqual(await createLocalPairScanner(approved, bytes).scan(pairRequest), expected)
+  }
+})
+
+test('incomplete, duplicate or unmatched local notifications always return the fixed advisory', async () => {
+  const pair = createLocalPairScanner(approvals, views)
+  for (const packages of [
+    [], [slot1], [slot2], [slot1, slot1], [slot2, slot2], [slot1, slot2, slot1],
+    [slot1, null], new Array(2), [slot1, { ...slot2, name: 'ink' }],
+    [slot1, localEntry(b.name, slot1.tarball)], [local, slot2],
+    ...[
+      { version: b.version }, { requestedRange: slot2.tarball },
+      { tarball: b.tarball }, { integrity: b.integrity },
+    ].map(fields => [slot1, { ...slot2, ...fields }]),
+  ]) {
+    assert.deepEqual(await pair.scan({ packages }), denied)
+  }
+  assert.deepEqual(await pair.scan(pairRequest), [])
 })

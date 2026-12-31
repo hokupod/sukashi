@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import test from 'node:test'
+import { createScanner, scanner } from './scanner.mjs'
+
+const denied = [{
+  level: 'fatal',
+  package: 'sukashi-policy',
+  description: 'Package verification incomplete.',
+}]
+
+function artifact(name, version = '1.2.3') {
+  const base = name.split('/').at(-1)
+  return {
+    name, version,
+    tarball: `https://registry.npmjs.org/${name}/-/${base}-${version}.tgz`,
+    integrity: 'sha512-' + createHash('sha512').update(name).digest('base64'),
+  }
+}
+
+function evidence(...records) {
+  return Object.freeze(records.map(record => Object.freeze({ ...record })))
+}
+
+function request(...records) {
+  return {
+    packages: records.map(({ name, version, tarball }) => ({
+      name, version, requestedRange: version, tarball,
+    })),
+  }
+}
+
+const a = artifact('paper')
+const b = artifact('@sample/pencil')
+const first = evidence(a)
+const second = evidence(a)
+const check = createScanner(first, second)
+
+test('the standalone scanner always returns a fixed fatal advisory', async () => {
+  assert.equal(scanner.version, '1')
+  assert.deepEqual(await scanner.scan(request(a)), denied)
+  assert.deepEqual(await scanner.scan({}), denied)
+  assert.deepEqual(await scanner.scan(), denied)
+})
+
+test('requires matching sets of pinned artifacts, independent of order', async () => {
+  const pair = createScanner(evidence(a, b), evidence(b, a))
+  assert.equal(pair.version, '1')
+  assert.deepEqual(await pair.scan(request(a, b)), [])
+  assert.deepEqual(await pair.scan(request(b, a)), [])
+  assert.deepEqual(await pair.scan(request(a)), denied)
+  assert.deepEqual(await pair.scan(request(a, a)), denied)
+  assert.deepEqual(await pair.scan(request(a, artifact('ink'))), denied)
+  assert.deepEqual(await check.scan(request(a, b)), denied)
+  assert.deepEqual(await check.scan(request(artifact(a.name, '1.2.4'))), denied)
+  for (const other of [a, artifact(a.name, '1.2.4')]) {
+    const repeated = createScanner(evidence(a, other), evidence(a, other))
+    assert.deepEqual(await repeated.scan(request(a, other)), denied)
+  }
+})
+
+test('the host must supply distinct, frozen, complete evidence on both sides', async () => {
+  for (const invalid of [
+    undefined, false, a.tarball, evidence(), [first[0]], Object.freeze([a]),
+    first, Object.freeze([first[0]]), evidence(a, a), evidence(a, b), evidence(b),
+    evidence({ ...a, integrity: b.integrity }), evidence({ ...a, verified: true }),
+    evidence(artifact(a.name, '2.0.0')),
+    evidence({ ...a, tarball: a.tarball + '?test=sample' }),
+  ]) {
+    for (const adapter of [createScanner(first, invalid), createScanner(invalid, first)]) {
+      assert.deepEqual(await adapter.scan(request(a)), denied)
+    }
+  }
+})
+
+test('matching strings still require canonical SHA-512 and registry coordinates', async () => {
+  const maximum = artifact('p'.repeat(214), '999999999.999999999.999999999')
+  const allowed = createScanner(evidence(maximum), evidence(maximum))
+  assert.deepEqual(await allowed.scan(request(maximum)), [])
+  for (const record of [
+    ...['', true, 'sha512-sample', a.integrity.slice(0, -2),
+      a.integrity.slice(0, -3) + 'B==', a.integrity.replace('sha512', 'sha256'),
+    ].map(integrity => ({ ...a, integrity })),
+    artifact('Paper'), artifact('one/two'), artifact('p'.repeat(215)),
+    artifact('paper', '01.2.3'), artifact('paper', '1.2.3-rc.1'),
+    artifact('paper', '1000000000.2.3'),
+    { ...a, tarball: 'https://example.invalid/paper/-/paper-1.2.3.tgz' },
+    { ...a, tarball: a.tarball + '?test=sample' },
+    { ...a, tarball: b.tarball },
+  ]) {
+    const adapter = createScanner(evidence(record), evidence(record))
+    assert.deepEqual(await adapter.scan(request(record)), denied)
+  }
+})
+
+test('unsupported request shapes and nonexact versions return no input text', async () => {
+  const [entry] = request(a).packages
+  for (const input of [
+    undefined, null, {}, request(), { packages: {} }, { packages: [null] },
+    { ...request(a), detail: 'fixture' }, { packages: new Array(1) },
+    ...[
+      { name: null }, { requestedRange: '^1.2.3' }, { requestedRange: '1.0.0' },
+      { tarball: a.tarball + '?edition=summer' }, { tarball: 'file:paper.tgz' },
+      { requestedRange: undefined }, { integrity: a.integrity },
+    ].map(fields => ({ packages: [{ ...entry, ...fields }] })),
+  ]) {
+    assert.deepEqual(await check.scan(input), denied)
+  }
+  assert.deepEqual(await check.scan(request(a)), [])
+})
+
+test('admission stops beyond the eight-artifact batch limit', async () => {
+  for (const count of [8, 9]) {
+    const batch = Array.from({ length: count }, (_, index) => artifact('item-' + index))
+    const adapter = createScanner(evidence(...batch), evidence(...batch))
+    assert.deepEqual(await adapter.scan(request(...batch)), count === 8 ? [] : denied)
+  }
+})

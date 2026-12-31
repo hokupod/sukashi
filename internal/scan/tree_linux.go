@@ -64,22 +64,14 @@ func (e *entry) close(fd int) {
 // Check both the pinned object and the namespace binding. This is a change
 // detector, not an atomic snapshot of a mutable tree.
 func (e *entry) unchanged() bool {
-	var after syscall.Stat_t
-	if syscall.Fstat(e.fd, &after) != nil || !same(&e.initial, &after) {
+	match, closed := stillBound(e.dir, e.name, e.fd, &e.initial)
+	if !match {
 		e.issue("changed")
-		return false
 	}
-	other, err := pin(e.dir, e.name)
-	if err != nil {
-		e.issue("changed")
-		return false
+	if !closed {
+		e.issue("close_error")
 	}
-	defer e.close(other)
-	if syscall.Fstat(other, &after) != nil || !same(&e.initial, &after) {
-		e.issue("changed")
-		return false
-	}
-	return true
+	return match
 }
 
 func (w *walk) visit(name string, loc Locator) {

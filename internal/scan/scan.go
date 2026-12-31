@@ -29,11 +29,24 @@ func Failure(kind string) Result { return Result{Report: report.Failure(kind)} }
 // Scan requires a single literal, canonical, absolute non-root path. No cwd,
 // tilde, glob, environment, ancestor discovery or implicit ignore processing.
 func Scan(root string) Result {
-	if len(root) > report.MaxPath || !path.IsAbs(root) || root == "/" || strings.IndexByte(root, 0) >= 0 ||
-		root != path.Clean(root) || len(path.Base(root)) > report.MaxName {
+	if !validRoot(root) {
 		return Failure("usage")
 	}
 	return platformScan(root)
+}
+
+func validRoot(root string) bool {
+	return len(root) <= report.MaxPath && path.IsAbs(root) && root != "/" &&
+		strings.IndexByte(root, 0) < 0 && root == path.Clean(root) && len(path.Base(root)) <= report.MaxName
+}
+
+// ReadRegular pins one explicitly authorised file for offline package checks.
+// The result is usable only when the read and all descriptor checks succeeded.
+func ReadRegular(root string, limit int) ([]byte, string) {
+	if !validRoot(root) || limit < 0 || limit > report.MaxTotal {
+		return nil, "input"
+	}
+	return platformRead(root, limit)
 }
 
 // Human uses one-based raw-byte sort ranks. It never prints a name, a

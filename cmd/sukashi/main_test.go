@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"example.invalid/veilscope/report"
+	"github.com/hokupod/sukashi/report"
 )
 
 type broken struct{ short bool }

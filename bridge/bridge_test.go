@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"example.invalid/veilscope/report"
+	"github.com/hokupod/sukashi/report"
 )
 
 func TestToolHasNoArguments(t *testing.T) {

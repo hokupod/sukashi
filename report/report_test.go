@@ -24,7 +24,7 @@ func TestCanonicalWire(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	want := "{\"schema\":\"veilscope.v1\",\"status\":\"findings\",\"entries\":2,\"files\":1,\"context\":0,\"review\":1,\"suspicious\":0,\"issues\":0,\"omitted\":0,\"records\":[{\"id\":2,\"scope\":\"content\",\"kind\":\"variation\",\"level\":\"review\",\"count\":1,\"offset\":3,\"line\":1,\"column\":2}]}\n"
+	want := "{\"schema\":\"sukashi.v1\",\"status\":\"findings\",\"entries\":2,\"files\":1,\"context\":0,\"review\":1,\"suspicious\":0,\"issues\":0,\"omitted\":0,\"records\":[{\"id\":2,\"scope\":\"content\",\"kind\":\"variation\",\"level\":\"review\",\"count\":1,\"offset\":3,\"line\":1,\"column\":2}]}\n"
 	if string(b) != want {
 		t.Fatal("wire format changed")
 	}

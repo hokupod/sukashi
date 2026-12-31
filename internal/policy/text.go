@@ -6,8 +6,8 @@ import (
 	"bytes"
 	"unicode/utf8"
 
-	"example.invalid/veilscope/internal/ucd"
-	"example.invalid/veilscope/report"
+	"github.com/hokupod/sukashi/internal/ucd"
+	"github.com/hokupod/sukashi/report"
 )
 
 // Each group retains its first position only. This also keeps memory bounded

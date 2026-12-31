@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"testing"
 
-	"example.invalid/veilscope/report"
+	"github.com/hokupod/sukashi/report"
 )
 
 func check(t *testing.T, err error) {

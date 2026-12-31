@@ -10,8 +10,8 @@ import (
 	"strings"
 	"syscall"
 
-	"example.invalid/veilscope/internal/policy"
-	"example.invalid/veilscope/report"
+	"github.com/hokupod/sukashi/internal/policy"
+	"github.com/hokupod/sukashi/report"
 )
 
 type walk struct {

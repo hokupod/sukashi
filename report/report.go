@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	Schema      = "veilscope.v1"
+	Schema      = "sukashi.v1"
 	MaxRecords  = 96
 	MaxJSON     = 32768
 	MaxHuman    = 65536

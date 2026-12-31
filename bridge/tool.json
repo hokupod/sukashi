@@ -1,5 +1,5 @@
 {
-  "name": "veilscope_scan",
+  "name": "sukashi_scan",
   "description": "Review one pre-authorized frozen source tree. Return bounded counts only. Findings require human review.",
   "inputSchema": {
     "type": "object",
@@ -10,7 +10,7 @@
     "type": "object",
     "properties": {
       "schema": {
-        "const": "veilscope.summary.v1"
+        "const": "sukashi.summary.v1"
       },
       "status": {
         "type": "string",

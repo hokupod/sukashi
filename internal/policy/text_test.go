@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"example.invalid/veilscope/report"
+	"github.com/hokupod/sukashi/report"
 )
 
 func inspect(t *testing.T, scope string, b []byte) report.Report {

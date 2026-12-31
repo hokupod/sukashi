@@ -6,7 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 
-	"example.invalid/veilscope/report"
+	"github.com/hokupod/sukashi/report"
 )
 
 // Summary is the only data intended for the model in this stricter example.
@@ -21,8 +21,8 @@ type Summary struct {
 	Omitted    int    `json:"omitted"`
 }
 
-const schema = "veilscope.summary.v1"
-const ToolName = "veilscope_scan"
+const schema = "sukashi.summary.v1"
+const ToolName = "sukashi_scan"
 
 func blocked() Summary { return Summary{Schema: schema, Status: report.Incomplete, Issues: 1} }
 

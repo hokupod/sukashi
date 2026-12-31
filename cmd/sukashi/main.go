@@ -1,4 +1,4 @@
-// Command veilscope scans exactly one trusted, explicit root, read-only.
+// Command sukashi scans exactly one trusted, explicit root, read-only.
 package main
 
 import (
@@ -7,8 +7,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"example.invalid/veilscope/internal/scan"
-	"example.invalid/veilscope/report"
+	"github.com/hokupod/sukashi/internal/scan"
+	"github.com/hokupod/sukashi/report"
 )
 
 func render(args []string) (data []byte, code int) {

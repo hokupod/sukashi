@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"example.invalid/veilscope/report"
+	"github.com/hokupod/sukashi/report"
 )
 
 // Locator contains only numeric ordinals and local filesystem metadata.
@@ -44,7 +44,7 @@ func (r Result) Human() ([]byte, error) {
 	}
 	var b bytes.Buffer
 	s := r.Report
-	fmt.Fprintf(&b, "veilscope.v1 %s entries=%d files=%d context=%d review=%d suspicious=%d issues=%d omitted=%d\n", s.Status, s.Entries, s.Files, s.Context, s.Review, s.Suspicious, s.Issues, s.Omitted)
+	fmt.Fprintf(&b, "sukashi.v1 %s entries=%d files=%d context=%d review=%d suspicious=%d issues=%d omitted=%d\n", s.Status, s.Entries, s.Files, s.Context, s.Review, s.Suspicious, s.Issues, s.Omitted)
 	fmt.Fprintln(&b, "Static signals only. Human review required. Ordinals require the same frozen root.")
 	fmt.Fprintln(&b, "id scope level kind count line column offset route device inode")
 	for _, x := range s.Records {

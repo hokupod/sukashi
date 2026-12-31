@@ -2,11 +2,11 @@
 # No channel lookup, flake input, automatic download or target-tree inclusion.
 { pkgs }:
 pkgs.buildGoModule {
-  pname = "veilscope-local";
-  version = "0.1.0-dev";
+  pname = "sukashi";
+  version = "0.2.0";
   src = pkgs.lib.cleanSource ./.;
   vendorHash = null;
-  subPackages = [ "cmd/veilscope" ];
+  subPackages = [ "cmd/sukashi" ];
   env = {
     CGO_ENABLED = "0";
     GOWORK = "off";
@@ -27,12 +27,12 @@ pkgs.buildGoModule {
     runHook postCheck
   '';
   postInstall = ''
-    install -Dm644 ucd/LICENSE.txt "$out/share/licenses/veilscope/UNICODE-LICENSE.txt"
-    install -Dm644 packaging/GO-LICENSE.txt "$out/share/licenses/veilscope/GO-LICENSE.txt"
+    install -Dm644 ucd/LICENSE.txt "$out/share/licenses/sukashi/UNICODE-LICENSE.txt"
+    install -Dm644 packaging/GO-LICENSE.txt "$out/share/licenses/sukashi/GO-LICENSE.txt"
   '';
   meta = {
     description = "Static Unicode source review prototype";
-    mainProgram = "veilscope";
+    mainProgram = "sukashi";
     platforms = [ "x86_64-linux" "aarch64-linux" ];
   };
 }

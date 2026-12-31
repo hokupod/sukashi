@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Veilscope machine report v1",
+  "title": "sukashi machine report v1",
   "description": "Structural contract. Also enforce the byte bound, canonical encoding, cross-field checks, clean stderr and exit code with report.Check and a trusted host.",
   "type": "object",
   "additionalProperties": false,
@@ -18,7 +18,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "veilscope.v1"
+      "const": "sukashi.v1"
     },
     "status": {
       "type": "string",
